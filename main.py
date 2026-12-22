@@ -12,19 +12,18 @@ def ok():
 
 @app.get("/segmento")
 def segmento(url: str, inicio: int = 144, fin: int = 184):
-    clientes = ["tv", "ios", "android_vr", "mweb", "web"]
-    ultimo_error = ""
-    for cliente in clientes:
-        salida = f"/tmp/{uuid.uuid4()}.mp4"
-        r = subprocess.run([
-            "yt-dlp", "--no-playlist",
-            "--extractor-args", f"youtube:player_client={cliente}",
-            "-f", "best[ext=mp4][height<=1080]/best[height<=1080]/best",
-            "--download-sections", f"*{inicio}-{fin}",
-            "--force-keyframes-at-cuts",
-            "-o", salida, url
-        ], capture_output=True, text=True)
-        if r.returncode == 0 and os.path.exists(salida):
-            return FileResponse(salida, media_type="video/mp4")
-        ultimo_error = r.stderr[-1500:]
-    return PlainTextResponse("No se pudo con ninguna via:\n" + ultimo_error, status_code=500)
+    salida = f"/tmp/{uuid.uuid4()}.mp4"
+    cmd = ["yt-dlp", "--no-playlist"]
+    if os.path.exists("/etc/secrets/cookies.txt"):
+        cmd += ["--cookies", "/etc/secrets/cookies.txt"]
+    cmd += [
+        "--extractor-args", "youtube:player_client=web",
+        "-f", "best[ext=mp4][height<=1080]/best[height<=1080]/best",
+        "--download-sections", f"*{inicio}-{fin}",
+        "--force-keyframes-at-cuts",
+        "-o", salida, url
+    ]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode == 0 and os.path.exists(salida):
+        return FileResponse(salida, media_type="video/mp4")
+    return PlainTextResponse(r.stderr[-1500:], status_code=500)
